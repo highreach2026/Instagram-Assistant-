@@ -72,8 +72,12 @@ jobs:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
           if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
-            echo "::error::Missing secret RENDER_DEPLOY_HOOK_URL. Add it in GitHub Repo Settings -> Secrets and variables -> Actions."
-            exit 1
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "::error::Missing secret RENDER_DEPLOY_HOOK_URL. Add it in GitHub Repo Settings -> Secrets and variables -> Actions."
+              exit 1
+            fi
+            echo "::warning::RENDER_DEPLOY_HOOK_URL secret is not configured yet — skipping Render deploy. Add it in Repo Settings -> Secrets and variables -> Actions to enable automatic deploys."
+            exit 0
           fi
           curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK_URL"
           echo ""
