@@ -1,0 +1,80 @@
+name: Verify & Deploy to Render
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Install & Smoke Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install backend dependencies
+        run: npm install
+
+      - name: Syntax check source files
+        run: |
+          for file in src/*.js; do
+            node --check "$file"
+          done
+
+      - name: Smoke test server startup
+        env:
+          PORT: "3456"
+          DB_PATH: "/tmp/ci-smoke.db"
+          ADMIN_TOKEN: "ci-test-token"
+          IG_VERIFY_TOKEN: "ci-verify-token"
+        run: |
+          node src/server.js &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true; rm -f /tmp/ci-smoke.db*" EXIT
+
+          for i in $(seq 1 15); do
+            if curl -sf http://localhost:3456/ >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl -sf http://localhost:3456/ | grep -qi "html"
+          CHALLENGE=$(curl -sf "http://localhost:3456/webhook?hub.mode=subscribe&hub.verify_token=ci-verify-token&hub.challenge=ok123")
+          test "$CHALLENGE" = "ok123"
+          echo "Smoke test passed."
+
+  deploy:
+    name: Trigger Render Deploy
+    needs: verify
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Trigger Render Deploy Hook
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::error::Missing secret RENDER_DEPLOY_HOOK_URL. Add it in GitHub Repo Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK_URL"
+          echo ""
+          echo "Render deployment triggered successfully."

@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: ig-assistant
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm run start:prod
+    autoDeploy: false
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: IG_VERIFY_TOKEN
+        generateValue: true
+      - key: IG_TOKEN
+        sync: false
+      - key: IG_APP_SECRET
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: MODEL
+        value: claude-sonnet-5-5
+      # To persist SQLite data across redeploys, upgrade to a paid plan and attach a disk:
+      # - key: DB_PATH
+      #   value: /var/data/data.db
+    # disk:
+    #   name: sqlite-data
+    #   mountPath: /var/data
+    #   sizeGB: 1

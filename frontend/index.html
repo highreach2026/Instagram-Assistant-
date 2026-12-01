@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Concierge · Instagram DM assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#15182b;--mist:#eceef4;--card:#fff;--line:#d9dce8;--text:#1c2033;--mute:#69708a;--ac:#4c4fd8;--bot:#12805c;--hum:#b7791f;--err:#c2371f}
+@media(prefers-color-scheme:dark){:root{--mist:#0f1120;--card:#181b30;--line:#2b3050;--text:#e8eaf6;--mute:#9097b5;--ac:#8a8dff;--bot:#3ccf9b;--hum:#e8b04a;--ink:#0a0b16}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 "Bricolage Grotesque",system-ui,sans-serif;background:var(--mist);color:var(--text);display:grid;grid-template-columns:220px 1fr;height:100vh}
+nav{background:var(--ink);color:#c9cde6;padding:24px 14px;display:flex;flex-direction:column;gap:4px}
+nav h1{font-size:22px;font-weight:800;color:#fff;margin:0 10px 22px;letter-spacing:-.02em}
+nav button{all:unset;cursor:pointer;padding:10px 12px;border-radius:10px;font-weight:600}
+nav button:hover{background:#ffffff14}nav button.on{background:var(--ac);color:#fff}
+main{overflow:auto;padding:28px 32px}h2{font-size:28px;margin:0 0 4px;letter-spacing:-.02em}p.sub{margin:0 0 22px;color:var(--mute)}
+section{display:none}section.on{display:block}
+.inbox{display:grid;grid-template-columns:300px 1fr;gap:16px;height:calc(100vh - 150px)}
+.list,.thread{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:auto}
+.thread{display:flex;flex-direction:column;border-radius:16px 16px 16px 4px}
+.c{padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer}.c:hover,.c.on{background:var(--mist)}
+.c b{display:flex;justify-content:space-between;gap:8px}.c small{color:var(--mute);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:12px;font-weight:600;padding:1px 9px;border-radius:99px;border:1px solid currentColor}.tag.bot{color:var(--bot)}.tag.human{color:var(--hum)}
+.head{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.msgs{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+.m{max-width:72%;padding:9px 13px;border-radius:16px 16px 16px 4px;background:var(--mist)}
+.m.bot,.m.agent{align-self:flex-end;border-radius:16px 16px 4px 16px;color:#fff}.m.bot{background:var(--bot)}.m.agent{background:var(--ac)}
+.m small{display:block;opacity:.75;font-size:12px}
+form.row{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+input,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%}
+input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.btn{font:inherit;font-weight:600;border:0;border-radius:10px;padding:9px 16px;background:var(--ac);color:#fff;cursor:pointer;white-space:nowrap}.btn.ghost{background:none;color:var(--ac);border:1px solid var(--line)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px;display:grid;gap:10px;max-width:760px}
+.item{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--ac);border-radius:4px 14px 14px 4px;padding:12px 16px;margin-bottom:10px;max-width:760px;display:flex;justify-content:space-between;gap:16px}
+.item p{margin:2px 0 0;color:var(--mute);white-space:pre-wrap}.empty{color:var(--mute);padding:20px}
+#toast{position:fixed;bottom:20px;right:20px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.2s}#toast.on{opacity:1}#toast.err{background:var(--err)}
+@media(max-width:800px){body{grid-template-columns:1fr;grid-template-rows:auto 1fr}nav{flex-direction:row;overflow:auto;padding:10px}nav h1{display:none}.inbox{grid-template-columns:1fr;height:auto}}
+</style></head><body>
+<nav><h1>Concierge</h1>
+<button data-t="inbox" class="on">Inbox</button><button data-t="kb">Knowledge</button><button data-t="rules">Automations</button><button data-t="set">Settings</button></nav>
+<main>
+<section id="inbox" class="on"><h2>Inbox</h2><p class="sub">The bot answers first. Reply yourself to take over a conversation.</p>
+<div class="inbox"><div class="list" id="contacts"></div>
+<div class="thread"><div class="head"><b id="who">Select a conversation</b><button class="btn ghost" id="mode" hidden></button></div>
+<div class="msgs" id="msgs"></div>
+<form class="row" id="send"><input id="txt" placeholder="Write a reply" autocomplete="off"><button class="btn">Send reply</button></form></div></div></section>
+<section id="kb"><h2>Knowledge</h2><p class="sub">The bot answers only from what you add here: services, prices, hours, policies.</p>
+<form class="panel" data-t="knowledge"><input name="title" placeholder="Topic, e.g. Website design pricing"><textarea name="body" rows="4" placeholder="Details the bot may use in its answer"></textarea><button class="btn">Add entry</button></form><div id="l-knowledge"></div></section>
+<section id="rules"><h2>Automations</h2><p class="sub">Exact replies when a DM or a comment contains a keyword. A matching comment gets a private DM.</p>
+<form class="panel" data-t="rules"><input name="keyword" placeholder="Keyword, e.g. price"><textarea name="reply" rows="3" placeholder="Reply to send"></textarea><button class="btn">Add automation</button></form><div id="l-rules"></div></section>
+<section id="set"><h2>Settings</h2><p class="sub">Business hours decide what customers hear when the bot hands off.</p>
+<form class="panel" id="settings"><label>Company name<input name="company"></label><label>Opens at<input name="hours_open" type="time"></label><label>Closes at<input name="hours_close" type="time"></label><label>Handoff message<textarea name="handoff_msg" rows="2"></textarea></label><button class="btn">Save settings</button></form></section>
+</main><div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let tok=sessionStorage.t||(sessionStorage.t=prompt('Admin token')||''),cur=null;
+function toast(m,e){const t=$('#toast');t.textContent=m;t.className='on'+(e?' err':'');setTimeout(()=>t.className='',2500)}
+async function api(p,o={}){const r=await fetch('/api'+p,{method:o.method||'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:o.body&&JSON.stringify(o.body)});
+ const j=await r.json().catch(()=>({}));if(r.status===401){sessionStorage.clear();toast('Wrong admin token. Reload and try again.',1)}if(!r.ok){toast(j.error||'Request failed',1);throw 0}return j}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,section').forEach(e=>e.classList.remove('on'));b.classList.add('on');$('#'+b.dataset.t).classList.add('on')});
+async function contacts(){const a=await api('/contacts');$('#contacts').innerHTML=a.length?a.map(c=>`<div class="c ${c.id===cur?'on':''}" data-id="${esc(c.id)}"><b>${esc(c.id.slice(-8))}<span class="tag ${c.mode}">${c.mode==='bot'?'Bot':'Human'}</span></b><small>${esc(c.last_text||'')}</small></div>`).join(''):'<div class="empty">No conversations yet. Send a DM to your Instagram account to test.</div>';
+ document.querySelectorAll('.c').forEach(e=>e.onclick=()=>open(e.dataset.id,a.find(c=>c.id===e.dataset.id).mode))}
+async function open(id,mode){cur=id;$('#who').textContent='Customer …'+id.slice(-8);const m=$('#mode');m.hidden=false;m.dataset.mode=mode;m.textContent=mode==='bot'?'Take over':'Hand back to bot';
+ const a=await api('/messages/'+id);$('#msgs').innerHTML=a.map(x=>`<div class="m ${x.role}"><small>${{user:'Customer',bot:'Bot',agent:'You'}[x.role]}</small>${esc(x.text)}</div>`).join('');$('#msgs').scrollTop=1e9;contacts()}
+$('#mode').onclick=async()=>{await api('/mode/'+cur,{method:'POST',body:{mode:$('#mode').dataset.mode==='bot'?'human':'bot'}});open(cur,$('#mode').dataset.mode==='bot'?'human':'bot')};
+$('#send').onsubmit=async e=>{e.preventDefault();if(!cur||!$('#txt').value.trim())return;await api('/reply/'+cur,{method:'POST',body:{text:$('#txt').value}});$('#txt').value='';open(cur,'human')};
+async function list(t){const a=await api('/'+t);$('#l-'+t).innerHTML=a.length?a.map(x=>`<div class="item"><div><b>${esc(x.title||x.keyword)}</b><p>${esc(x.body||x.reply)}</p></div><button class="btn ghost" data-d="${x.id}">Delete</button></div>`).join(''):'<div class="empty">Nothing here yet. Add your first entry above.</div>';
+ document.querySelectorAll(`#l-${t} [data-d]`).forEach(b=>b.onclick=async()=>{await api(`/${t}/${b.dataset.d}`,{method:'DELETE'});toast('Deleted');list(t)})}
+document.querySelectorAll('form[data-t]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();const t=f.dataset.t;await api('/'+t,{method:'POST',body:Object.fromEntries(new FormData(f))});f.reset();toast('Added');list(t)});
+$('#settings').onsubmit=async e=>{e.preventDefault();await api('/settings',{method:'PUT',body:Object.fromEntries(new FormData(e.target))});toast('Settings saved')};
+(async()=>{const s=await api('/settings');for(const k in s){const i=document.querySelector(`#settings [name=${k}]`);if(i)i.value=s[k]}list('knowledge');list('rules');contacts();setInterval(()=>{contacts();if(cur&&document.activeElement!==$('#txt'))open(cur,$('#mode').dataset.mode)},6000)})();
+</script></body></html>
