@@ -1,4 +1,4 @@
-name: Verify & Deploy to Render
+name: Build & Deploy Instagram Assistant
 
 on:
   push:
@@ -7,13 +7,18 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
 concurrency:
-  group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  group: pages
+  cancel-in-progress: false
 
 jobs:
   verify:
-    name: Install & Smoke Test
+    name: Build & Smoke Test Backend
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -55,13 +60,38 @@ jobs:
             sleep 1
           done
 
-          curl -sf http://localhost:3456/ | grep -qi "html"
+          curl -sf http://localhost:3456/ | grep -qi "Concierge"
           CHALLENGE=$(curl -sf "http://localhost:3456/webhook?hub.mode=subscribe&hub.verify_token=ci-verify-token&hub.challenge=ok123")
           test "$CHALLENGE" = "ok123"
           echo "Smoke test passed."
 
-  deploy:
-    name: Trigger Render Deploy
+  deploy-pages:
+    name: Deploy Frontend to GitHub Pages
+    needs: verify
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload frontend artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  deploy-render:
+    name: Trigger Render Backend Deploy
     needs: verify
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -72,11 +102,7 @@ jobs:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
           if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
-            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-              echo "::error::Missing secret RENDER_DEPLOY_HOOK_URL. Add it in GitHub Repo Settings -> Secrets and variables -> Actions."
-              exit 1
-            fi
-            echo "::warning::RENDER_DEPLOY_HOOK_URL secret is not configured yet — skipping Render deploy. Add it in Repo Settings -> Secrets and variables -> Actions to enable automatic deploys."
+            echo "::warning::RENDER_DEPLOY_HOOK_URL secret is not set — skipping Render backend deploy. Add it in Repo Settings -> Secrets and variables -> Actions to deploy the Node.js + SQLite backend."
             exit 0
           fi
           curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK_URL"
