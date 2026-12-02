@@ -63,4 +63,7 @@ app.use('/api', api);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 app.use(express.static(path.join(here, '../../frontend')));
-app.listen(process.env.PORT || 3000, () => console.log(`Dashboard on http://localhost:${process.env.PORT || 3000}`));
+if (!process.env.VERCEL) {
+  app.listen(process.env.PORT || 3000, () => console.log(`Dashboard on http://localhost:${process.env.PORT || 3000}`));
+}
+export default app;

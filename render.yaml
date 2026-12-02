@@ -9,7 +9,7 @@ services:
     autoDeploy: false
     envVars:
       - key: NODE_VERSION
-        value: "22"
+        value: "24"
       - key: ADMIN_TOKEN
         generateValue: true
       - key: IG_VERIFY_TOKEN
