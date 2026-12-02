@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "node -e \"import('node:fs').then(fs => { fs.mkdirSync('public', { recursive: true }); fs.copyFileSync('../frontend/index.html', 'public/index.html'); })\"",
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/webhook", "destination": "/api/index" }
+  ],
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "src/**"
+    }
+  }
+}
