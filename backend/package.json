@@ -4,9 +4,15 @@
   "type": "module",
   "engines": { "node": "24.x" },
   "scripts": {
-    "start": "node --env-file=../.env src/server.js",
+    "start": "node --env-file-if-exists=../.env --env-file-if-exists=../.env.local src/server.js",
     "start:prod": "node src/server.js",
-    "dev": "node --watch --env-file=../.env src/server.js"
+    "dev": "node --watch --env-file-if-exists=../.env --env-file-if-exists=../.env.local src/server.js",
+    "db:migrate": "node --env-file-if-exists=../.env --env-file-if-exists=../.env.local src/migrate.js"
   },
-  "dependencies": { "express": "^4.21.0" }
+  "dependencies": {
+    "@vercel/functions": "^3.10.0",
+    "express": "^4.21.0",
+    "express-rate-limit": "^7.5.0",
+    "pg": "^8.16.0"
+  }
 }

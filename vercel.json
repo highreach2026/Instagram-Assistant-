@@ -5,7 +5,8 @@
   "outputDirectory": "frontend",
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index" },
-    { "source": "/webhook", "destination": "/api/index" }
+    { "source": "/webhook", "destination": "/api/index" },
+    { "source": "/health", "destination": "/api/index" }
   ],
   "functions": {
     "api/index.js": {

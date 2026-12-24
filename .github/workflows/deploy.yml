@@ -45,24 +45,26 @@ jobs:
       - name: Smoke test server startup
         env:
           PORT: "3456"
-          DB_PATH: "/tmp/ci-smoke.db"
           ADMIN_TOKEN: "ci-test-token"
           IG_VERIFY_TOKEN: "ci-verify-token"
         run: |
           node src/server.js &
           SERVER_PID=$!
-          trap "kill $SERVER_PID 2>/dev/null || true; rm -f /tmp/ci-smoke.db*" EXIT
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
 
           for i in $(seq 1 15); do
-            if curl -sf http://localhost:3456/ >/dev/null; then
+            if curl -sf http://localhost:3456/health >/dev/null; then
               break
             fi
             sleep 1
           done
 
+          curl -sf http://localhost:3456/health | grep -qi '"ok":true'
           curl -sf http://localhost:3456/ | grep -qi "Concierge"
           CHALLENGE=$(curl -sf "http://localhost:3456/webhook?hub.mode=subscribe&hub.verify_token=ci-verify-token&hub.challenge=ok123")
           test "$CHALLENGE" = "ok123"
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3456/api/settings)
+          test "$STATUS" = "401"
           echo "Smoke test passed."
 
       - name: Setup Pages

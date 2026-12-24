@@ -1,14 +1,46 @@
-import { DatabaseSync } from 'node:sqlite';
-const defaultPath = process.env.VERCEL ? '/tmp/data.db' : 'data.db';
-const db = new DatabaseSync(process.env.DB_PATH || defaultPath);
-db.exec(`
-pragma journal_mode = WAL;
-create table if not exists contacts(id text primary key, mode text default 'bot', last_at integer);
-create table if not exists messages(id integer primary key autoincrement, contact_id text, role text, text text, at integer);
-create table if not exists knowledge(id integer primary key autoincrement, title text, body text);
-create table if not exists rules(id integer primary key autoincrement, keyword text, reply text);
-create table if not exists settings(key text primary key, value text);
-`);
-export const getSettings = () => Object.fromEntries(db.prepare('select * from settings').all().map(r => [r.key, r.value]));
-export const setSetting = (k, v) => db.prepare('insert or replace into settings values(?,?)').run(k, String(v));
-export default db;
+import pg from 'pg';
+import { attachDatabasePool } from '@vercel/functions';
+
+const { Pool } = pg;
+
+let pool;
+
+export function getPool() {
+  if (!pool) {
+    const connectionString = process.env.DATABASE_URL;
+    if (!connectionString) {
+      throw new Error('DATABASE_URL environment variable is required');
+    }
+    pool = new Pool({
+      connectionString,
+      max: 5,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 10_000,
+    });
+    pool.on('error', err => console.error('Postgres pool error:', err));
+    attachDatabasePool(pool);
+  }
+  return pool;
+}
+
+export const query = (text, params) => getPool().query(text, params);
+
+export async function getSettings() {
+  const { rows } = await query('select key, value from settings');
+  return Object.fromEntries(rows.map(r => [r.key, r.value]));
+}
+
+export async function setSetting(k, v) {
+  await query(
+    'insert into settings(key, value) values($1, $2) on conflict (key) do update set value = excluded.value',
+    [k, String(v)],
+  );
+}
+
+export async function closePool() {
+  if (pool) {
+    const p = pool;
+    pool = undefined;
+    await p.end();
+  }
+}

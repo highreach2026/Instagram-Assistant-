@@ -12,13 +12,14 @@ ig-assistant/
 │  ├─ ai.js         Claude call, answers only from the retrieved context
 │  ├─ knowledge.js  Retrieval over your knowledge entries
 │  ├─ instagram.js  Send DM, private reply, webhook signature check
-│  └─ db.js         SQLite (contacts, messages, knowledge, rules, settings)
+│  ├─ migrate.js    Idempotent Neon Postgres schema migration runner
+│  └─ db.js         Neon Postgres (contacts, messages, knowledge, rules, settings)
 └─ frontend/index.html   Dashboard: Inbox, Knowledge, Automations, Settings
 ```
 
 ## Run it
-1. Requires Node 20.6+. `cp .env.example .env` and set `ADMIN_TOKEN` and `ANTHROPIC_API_KEY`.
-2. `cd backend && npm install && npm start`, then open http://localhos+:3000 and enter the admin token.
+1. Requires Node 24+. `cp .env.example .env` and set `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `ADMIN_TOKEN`, and `ANTHROPIC_API_KEY` (or run `neon env pull` to pull Neon credentials).
+2. `npm install && npm --prefix backend install && npm run db:migrate && npm start`, then open http://localhost:3000 and enter the admin token.
 3. Add entries under **Knowledge** (services, prices, hours, policies). The bot never answers beyond them.
 
 ## Connect Instagram
