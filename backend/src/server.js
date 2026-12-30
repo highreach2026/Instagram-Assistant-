@@ -7,6 +7,7 @@ import { waitUntil, metric } from '@vercel/functions';
 import { query, getSettings, setSetting, closePool } from './db.js';
 import { validSignature, sendDM } from './instagram.js';
 import { onDM, onComment, save } from './flow.js';
+import { llmStatus } from './llm.js';
 
 const app = express();
 app.set('trust proxy', 1);
@@ -134,6 +135,7 @@ for (const [t, cols] of Object.entries(tables)) { // table names come from this 
   }));
 }
 
+api.get('/llm-status', wrap(async (_q, res) => res.json(await llmStatus())));
 api.get('/settings', wrap(async (_q, res) => res.json(await getSettings())));
 api.put('/settings', wrap(async (q, res) => {
   for (const k of ['company', 'hours_open', 'hours_close', 'handoff_msg']) {

@@ -1,55 +1,42 @@
 import { metric } from '@vercel/functions';
 import { getSettings } from './db.js';
+import { chat } from './llm.js';
 
-// Returns reply text, or null when the model cannot answer from the knowledge base.
+export function buildSystemPrompt(company, docs) {
+  const context = docs.map(d => `### ${d.title}\n${d.body}`).join('\n\n') || '(empty)';
+  return `You are the Instagram DM assistant for ${company}.
+
+RULES:
+1. Answer ONLY with facts from the CONTEXT below. Never invent prices, dates, discounts, phone numbers or policies.
+2. Keep the reply friendly, in plain text, under 3 short sentences. No markdown, no lists.
+3. If the CONTEXT does not contain the answer, or the customer is angry, complaining, or asks for a human, reply with exactly the single word: HANDOFF
+4. Reply in the same language the customer used.
+
+CONTEXT:
+${context}`;
+}
+
+// Returns reply text, or null when the model cannot answer from the knowledge base (caller hands off to a human).
 export async function answer(history, docs) {
   const startedAt = performance.now();
-  if (!process.env.ANTHROPIC_API_KEY) {
-    console.error('ANTHROPIC_API_KEY is not set');
-    metric('ai.completion', 1, { outcome: 'error' });
-    return null;
-  }
-
-  const company = (await getSettings()).company || 'our company';
-  const system = `You are the Instagram DM assistant for ${company}. Answer using ONLY the context below.
-Keep replies friendly and under 3 short sentences. Never invent prices, dates or policies.
-If the context does not contain the answer, or the person is upset or asks for a human, reply with exactly: HANDOFF
-
-Context:
-${docs.map(d => `# ${d.title}\n${d.body}`).join('\n\n') || '(empty)'}`;
-
   let outcome = 'error';
+  let provider = 'none';
   try {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': process.env.ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: process.env.MODEL || 'claude-sonnet-5-5',
-        max_tokens: 400,
-        system,
-        messages: history.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text })),
-      }),
-    });
-    if (!res.ok) {
-      console.error('Claude error:', res.status, await res.text());
-      return null;
-    }
-    const text = (await res.json()).content?.[0]?.text?.trim();
-    if (!text || text.includes('HANDOFF')) {
+    const company = (await getSettings()).company || 'our company';
+    const out = await chat({ system: buildSystemPrompt(company, docs), messages: history });
+    provider = out.provider;
+    const text = out.text;
+    if (!text || /\bHANDOFF\b/i.test(text)) {
       outcome = 'handoff';
       return null;
     }
     outcome = 'answer';
-    return text;
+    return text.slice(0, 900);
   } catch (err) {
-    console.error('Claude fetch error:', err);
+    console.error('AI answer failed, handing off to a human:', err?.message || err);
     return null;
   } finally {
-    metric('ai.completion', 1, { outcome });
-    metric('ai.duration_ms', performance.now() - startedAt, { outcome });
+    metric('ai.completion', 1, { outcome, provider });
+    metric('ai.duration_ms', performance.now() - startedAt, { outcome, provider });
   }
 }

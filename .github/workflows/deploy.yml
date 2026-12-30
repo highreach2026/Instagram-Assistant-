@@ -38,7 +38,7 @@ jobs:
 
       - name: Syntax check source files
         run: |
-          for file in src/*.js; do
+          for file in src/*.js ../gateway/*.js; do
             node --check "$file"
           done
 

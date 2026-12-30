@@ -1,6 +1,6 @@
 # Concierge: Instagram DM assistant
 
-Answers customer DMs from your own knowledge base (Claude), with keyword automations, business hours and human handoff.
+Answers customer DMs from your own knowledge base (**Ollama local LLM** or Claude), with keyword automations, business hours and human handoff.
 Borrowed ideas: **ManyChat** (keyword + comment-to-DM automations), **SleekFlow** (shared inbox, bot/agent takeover), **Wati** (business hours, handoff messages).
 
 ```
@@ -9,18 +9,24 @@ ig-assistant/
 ├─ backend/src/
 │  ├─ server.js     Express: Meta webhook + dashboard API + static frontend
 │  ├─ flow.js       Decision logic: handoff > keyword rule > AI answer
-│  ├─ ai.js         Claude call, answers only from the retrieved context
+│  ├─ ai.js         Prompt + HANDOFF handling using only retrieved context
+│  ├─ llm.js        LLM provider layer (Ollama local model or Anthropic Claude)
 │  ├─ knowledge.js  Retrieval over your knowledge entries
 │  ├─ instagram.js  Send DM, private reply, webhook signature check
 │  ├─ migrate.js    Idempotent Neon Postgres schema migration runner
 │  └─ db.js         Neon Postgres (contacts, messages, knowledge, rules, settings)
+├─ gateway/
+│  ├─ server.js     Auth + queue gateway in front of local Ollama (port 11435)
+│  ├─ setup-production.ps1  Windows host setup (GPU env vars + auto-start task)
+│  └─ README.md     Two-machine & permanent tunnel setup guide
 └─ frontend/index.html   Dashboard: Inbox, Knowledge, Automations, Settings
 ```
 
 ## Run it
-1. Requires Node 24+. `cp .env.example .env` and set `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `ADMIN_TOKEN`, and `ANTHROPIC_API_KEY` (or run `neon env pull` to pull Neon credentials).
+1. Requires Node 24+ and [Ollama](https://ollama.com/) (`ollama pull qwen2.5:7b-instruct`). Copy `.env.example` to `.env` and set `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `ADMIN_TOKEN`, `LLM_PROVIDER=ollama`, `OLLAMA_MODEL=qwen2.5:7b-instruct` (or run `neon env pull` for Neon credentials).
 2. `npm install && npm --prefix backend install && npm run db:migrate && npm start`, then open http://localhost:3000 and enter the admin token.
-3. Add entries under **Knowledge** (services, prices, hours, policies). The bot never answers beyond them.
+3. For Vercel production with a local GPU host, run `.\gateway\setup-production.ps1` on the Ollama machine and follow [gateway/README.md](gateway/README.md).
+4. Add entries under **Knowledge** (services, prices, hours, policies). The bot never answers beyond them.
 
 ## Connect Instagram
 1. Convert the account to Instagram **Professional** (Business or Creator).
