@@ -48,6 +48,7 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--ac);outl
 <form class="panel" data-t="rules"><input name="keyword" placeholder="Keyword, e.g. price"><textarea name="reply" rows="3" placeholder="Reply to send"></textarea><button class="btn">Add automation</button></form><div id="l-rules"></div></section>
 <section id="set"><h2>Settings</h2><p class="sub">Business hours decide what customers hear when the bot hands off.</p>
 <div class="panel" id="llm-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>AI Model</b><p id="llm-info" style="margin:2px 0 0;color:var(--mute)">Checking status…</p></div><button class="btn ghost" type="button" id="llm-refresh">Check now</button></div></div>
+<div class="panel" id="ig-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>Instagram Connection</b><p id="ig-info" style="margin:2px 0 0;color:var(--mute)">Checking token…</p></div><button class="btn ghost" type="button" id="ig-refresh">Check now</button></div></div>
 <form class="panel" id="settings"><label>Company name<input name="company"></label><label>Opens at<input name="hours_open" type="time"></label><label>Closes at<input name="hours_close" type="time"></label><label>Handoff message<textarea name="handoff_msg" rows="2"></textarea></label><button class="btn">Save settings</button></form></section>
 </main><div id="toast"></div>
 <script>
@@ -68,6 +69,7 @@ async function list(t){const a=await api('/'+t);$('#l-'+t).innerHTML=a.length?a.
 document.querySelectorAll('form[data-t]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();const t=f.dataset.t;await api('/'+t,{method:'POST',body:Object.fromEntries(new FormData(f))});f.reset();toast('Added');list(t)});
 $('#settings').onsubmit=async e=>{e.preventDefault();await api('/settings',{method:'PUT',body:Object.fromEntries(new FormData(e.target))});toast('Settings saved')};
 async function llmCheck(){try{const l=await api('/llm-status');$('#llm-info').innerHTML=`${esc(l.provider)} · <code>${esc(l.model)}</code> <span class="tag ${l.reachable?'bot':'human'}">${l.reachable?'Connected':'Offline (handoff)'}</span>`}catch{$('#llm-info').textContent='Unable to check status'}}
-$('#llm-refresh').onclick=llmCheck;
-(async()=>{const s=await api('/settings');for(const k in s){const i=document.querySelector(`#settings [name=${k}]`);if(i)i.value=s[k]}llmCheck();list('knowledge');list('rules');contacts();setInterval(()=>{contacts();if(cur&&document.activeElement!==$('#txt'))open(cur,$('#mode').dataset.mode)},6000)})();
+async function igCheck(){try{const g=await api('/ig-status');$('#ig-info').innerHTML=g.connected?`@${esc(g.username)} (<code>${esc(g.id)}</code>) <span class="tag bot">Connected</span>`:`<span class="tag human">Action needed</span> ${esc(g.detail||'Not connected')}`}catch{$('#ig-info').textContent='Unable to check status'}}
+$('#llm-refresh').onclick=llmCheck;$('#ig-refresh').onclick=igCheck;
+(async()=>{const s=await api('/settings');for(const k in s){const i=document.querySelector(`#settings [name=${k}]`);if(i)i.value=s[k]}llmCheck();igCheck();list('knowledge');list('rules');contacts();setInterval(()=>{contacts();if(cur&&document.activeElement!==$('#txt'))open(cur,$('#mode').dataset.mode)},6000)})();
 </script></body></html>

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { waitUntil, metric } from '@vercel/functions';
 import { query, getSettings, setSetting, closePool } from './db.js';
-import { validSignature, sendDM } from './instagram.js';
+import { validSignature, sendDM, igStatus } from './instagram.js';
 import { onDM, onComment, save } from './flow.js';
 import { llmStatus } from './llm.js';
 
@@ -40,7 +40,10 @@ app.post('/webhook', (req, res) => {
   const tasks = [];
   let dmCount = 0;
   let commentCount = 0;
-  for (const entry of req.body?.entry || []) {
+  const entries = Array.isArray(req.body?.entry)
+    ? req.body.entry
+    : req.body?.field ? [{ changes: [{ field: req.body.field, value: req.body.value }] }] : [];
+  for (const entry of entries) {
     for (const m of entry.messaging || []) {
       if (m.message?.text && !m.message.is_echo && m.sender?.id) {
         dmCount += 1;
@@ -51,6 +54,9 @@ app.post('/webhook', (req, res) => {
       if (c.field === 'comments' && c.value?.id && c.value?.text) {
         commentCount += 1;
         tasks.push(onComment(String(c.value.id), String(c.value.text)).catch(console.error));
+      } else if (c.field === 'messages' && c.value?.message?.text && !c.value?.message?.is_echo && c.value?.sender?.id) {
+        dmCount += 1;
+        tasks.push(onDM(String(c.value.sender.id), String(c.value.message.text)).catch(console.error));
       }
     }
   }
@@ -136,6 +142,7 @@ for (const [t, cols] of Object.entries(tables)) { // table names come from this 
 }
 
 api.get('/llm-status', wrap(async (_q, res) => res.json(await llmStatus())));
+api.get('/ig-status', wrap(async (_q, res) => res.json(await igStatus())));
 api.get('/settings', wrap(async (_q, res) => res.json(await getSettings())));
 api.put('/settings', wrap(async (q, res) => {
   for (const k of ['company', 'hours_open', 'hours_close', 'handoff_msg']) {
