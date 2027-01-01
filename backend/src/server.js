@@ -44,19 +44,23 @@ app.post('/webhook', (req, res) => {
     ? req.body.entry
     : req.body?.field ? [{ changes: [{ field: req.body.field, value: req.body.value }] }] : [];
   for (const entry of entries) {
+    const entryIgId = entry.id ? String(entry.id) : '';
+    if (entryIgId) tasks.push(setSetting('ig_account_id', entryIgId).catch(() => {}));
     for (const m of entry.messaging || []) {
       if (m.message?.text && !m.message.is_echo && m.sender?.id) {
         dmCount += 1;
-        tasks.push(onDM(String(m.sender.id), String(m.message.text)).catch(console.error));
+        const hints = [entryIgId, m.recipient?.id].filter(Boolean).map(String);
+        tasks.push(onDM(String(m.sender.id), String(m.message.text), hints).catch(console.error));
       }
     }
     for (const c of entry.changes || []) {
       if (c.field === 'comments' && c.value?.id && c.value?.text) {
         commentCount += 1;
-        tasks.push(onComment(String(c.value.id), String(c.value.text)).catch(console.error));
+        tasks.push(onComment(String(c.value.id), String(c.value.text), [entryIgId].filter(Boolean)).catch(console.error));
       } else if (c.field === 'messages' && c.value?.message?.text && !c.value?.message?.is_echo && c.value?.sender?.id) {
         dmCount += 1;
-        tasks.push(onDM(String(c.value.sender.id), String(c.value.message.text)).catch(console.error));
+        const hints = [entryIgId, c.value?.recipient?.id].filter(Boolean).map(String);
+        tasks.push(onDM(String(c.value.sender.id), String(c.value.message.text), hints).catch(console.error));
       }
     }
   }

@@ -30,18 +30,18 @@ function isOpen(s) { // Wati-style business hours (server local time)
   return hm >= s.hours_open && hm < s.hours_close;
 }
 
-async function reply(id, text) {
-  if (await sendDM(id, text)) await save(id, 'bot', text);
+async function reply(id, text, hintIds) {
+  if (await sendDM(id, text, hintIds)) await save(id, 'bot', text);
 }
 
-async function handoff(id) {
+async function handoff(id, hintIds) {
   const s = await getSettings();
   await query("update contacts set mode = 'human' where id = $1", [id]);
   const base = s.handoff_msg || 'Thanks! A teammate will reply to you shortly.';
-  await reply(id, isOpen(s) ? base : `${base} Our team is offline right now and will reply at ${s.hours_open}.`);
+  await reply(id, isOpen(s) ? base : `${base} Our team is offline right now and will reply at ${s.hours_open}.`, hintIds);
 }
 
-export async function onDM(id, text) {
+export async function onDM(id, text, hintIds = []) {
   const startedAt = performance.now();
   let outcome = 'error';
   try {
@@ -53,12 +53,12 @@ export async function onDM(id, text) {
     }
     if (/\b(agent|human|person|representative)\b/i.test(text)) {
       outcome = 'handoff';
-      return await handoff(id);
+      return await handoff(id, hintIds);
     }
     const rule = await matchRule(text);
     if (rule) {
       outcome = 'rule';
-      return await reply(id, rule.reply);
+      return await reply(id, rule.reply, hintIds);
     }
     const { rows: historyRows } = await query(
       'select role, text from messages where contact_id = $1 order by id desc limit 8',
@@ -68,17 +68,17 @@ export async function onDM(id, text) {
     const out = await answer(history, await search(text));
     if (out) {
       outcome = 'bot_ai';
-      return await reply(id, out);
+      return await reply(id, out, hintIds);
     }
     outcome = 'handoff';
-    return await handoff(id);
+    return await handoff(id, hintIds);
   } finally {
     metric('dm.processed', 1, { outcome });
     metric('dm.duration_ms', performance.now() - startedAt, { outcome });
   }
 }
 
-export async function onComment(commentId, text) {
+export async function onComment(commentId, text, hintIds = []) {
   const rule = await matchRule(text);
-  if (rule) await privateReply(commentId, rule.reply);
+  if (rule) await privateReply(commentId, rule.reply, hintIds);
 }
